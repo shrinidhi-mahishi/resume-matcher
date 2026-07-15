@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Resume Matcher</title>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@600;700&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg:#f5f7fb; --ink:#0f172a; --muted:#64748b; --panel:#fff; --line:#e2e8f0; --accent:#0f766e; --good:#059669; --mid:#d97706; --bad:#dc2626; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:"IBM Plex Sans",sans-serif; color:var(--ink); background:linear-gradient(160deg,#e6f4f1 0%,transparent 40%),var(--bg); min-height:100vh; }
+    header { max-width:1000px; margin:0 auto; padding:2.3rem 1.5rem 1rem; }
+    h1 { font-family:Figtree,sans-serif; font-size:clamp(1.9rem,4vw,2.5rem); margin:0; letter-spacing:-0.03em; }
+    .tag { color:var(--muted); max-width:40rem; line-height:1.5; margin-top:.55rem; }
+    main { max-width:1000px; margin:0 auto; padding:0 1.5rem 3rem; display:grid; gap:1rem; }
+    .grid { display:grid; gap:1rem; } @media(min-width:900px){ .grid{ grid-template-columns:1fr 1fr; } }
+    section { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:1.1rem; }
+    h2 { margin:0 0 .6rem; font-size:.95rem; }
+    textarea { width:100%; min-height:180px; border:1px solid var(--line); border-radius:8px; padding:.7rem; font:inherit; }
+    button { background:var(--accent); color:#fff; border:none; border-radius:8px; padding:.6rem 1rem; font-weight:600; cursor:pointer; font:inherit; margin-right:.4rem; }
+    button.secondary { background:#e2e8f0; color:var(--ink); }
+    .score { font-family:"IBM Plex Mono",monospace; font-size:1.6rem; font-weight:500; }
+    .badge { display:inline-block; padding:.2rem .55rem; border-radius:6px; font-family:"IBM Plex Mono",monospace; font-size:.78rem; }
+    .STRONG_MATCH,.GOOD_MATCH { background:#ecfdf5; color:var(--good); }
+    .PARTIAL_MATCH { background:#fffbeb; color:var(--mid); }
+    .WEAK_MATCH { background:#fef2f2; color:var(--bad); }
+    .pills span { display:inline-block; background:#f1f5f9; border-radius:999px; padding:.15rem .5rem; margin:.15rem; font-size:.78rem; }
+    .pills .miss { background:#fef2f2; color:var(--bad); }
+    .mono { font-family:"IBM Plex Mono",monospace; font-size:.8rem; color:#334155; white-space:pre-wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Resume Matcher</h1>
+    <p class="tag">Semantic resume ↔ job-description matching with skill extraction, gap analysis, and an explainable ATS-style score.</p>
+  </header>
+  <main>
+    <div class="grid">
+      <section><h2>Resume</h2><textarea id="resume"></textarea></section>
+      <section><h2>Job description</h2><textarea id="jd"></textarea></section>
+    </div>
+    <div>
+      <button id="load" class="secondary" type="button">Load sample</button>
+      <button id="go" type="button">Match</button>
+    </div>
+    <section>
+      <h2>Result</h2>
+      <div><span class="score" id="score">—</span> <span id="rec" class="badge">—</span></div>
+      <p class="mono" id="explain"></p>
+      <h2 style="margin-top:1rem">Matched skills</h2>
+      <div class="pills" id="matched"></div>
+      <h2 style="margin-top:.8rem">Missing skills</h2>
+      <div class="pills" id="missing"></div>
+      <pre class="mono" id="breakdown" style="margin-top:.8rem"></pre>
+    </section>
+  </main>
+  <script>
+    async function load() {
+      const s = await (await fetch("/api/samples")).json();
+      document.getElementById("resume").value = s.resume;
+      document.getElementById("jd").value = s.jd;
+    }
+    document.getElementById("load").onclick = load;
+    document.getElementById("go").onclick = async () => {
+      const r = await fetch("/api/match", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ resume: document.getElementById("resume").value, jd: document.getElementById("jd").value })
+      });
+      const d = await r.json();
+      document.getElementById("score").textContent = d.ats_score + "%";
+      const rec = document.getElementById("rec");
+      rec.className = "badge " + d.recommendation;
+      rec.textContent = d.recommendation;
+      document.getElementById("explain").textContent = d.explain;
+      document.getElementById("matched").innerHTML = (d.matched_skills||[]).map(s=>`<span>${s}</span>`).join("") || "—";
+      document.getElementById("missing").innerHTML = (d.missing_skills||[]).map(s=>`<span class="miss">${s}</span>`).join("") || "—";
+      document.getElementById("breakdown").textContent = JSON.stringify({breakdown:d.breakdown, weights:d.weights}, null, 2);
+    };
+    load();
+  </script>
+</body>
+</html>
